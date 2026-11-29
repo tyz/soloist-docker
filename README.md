@@ -36,10 +36,34 @@ A 32-bit Raspberry Pi userland reports `linux/arm/v7`, which is not published; u
 
 Soloist needs an API key to start and can save it in its data directory. This image's entrypoint does that automatically:
 
-- When `SOLOIST_API_KEY` is set and no `--api-key`/`-k` argument is passed, the entrypoint saves the key with `soloist setup-api-key` in the configured data directory (including one selected with `--data-dir`), then starts Soloist. Later starts reuse the stored key and do not need the environment variable.
+- When `SOLOIST_API_KEY` is set and no `--api-key`/`-k` argument is passed, the entrypoint saves the key with `soloist setup-api-key` in the configured data directory (including one selected with `--data-dir` or `SOLOIST_ARG_data_dir`), then starts Soloist. Later starts reuse the stored key and do not need the environment variable.
 - Passing `--api-key <key>` still works and overrides the stored key for that run.
 
 This keeps the key out of the process arguments. The Compose and Kubernetes examples pass it through the environment.
+
+## Options from the environment
+
+The entrypoint supports passing long options to Soloist through environment variables prefixed with `SOLOIST_ARG_`. The suffix must contain only lowercase letters, digits, and underscores, which are converted to dashes in the option name. Environment arguments are placed before any explicit command-line arguments, so an explicit CLI argument takes precedence.
+
+Example `.env` configuration:
+
+```dotenv
+SOLOIST_ARG_device_name=Kitchen speaker
+SOLOIST_ARG_data_dir=/data
+SOLOIST_ARG_cache_dir=/data
+SOLOIST_ARG_ws=0.0.0.0:8765
+SOLOIST_ARG_verbose=
+```
+
+- **Value options**: `device_name`, `data_dir`, `cache_dir`, `cache_size`, `audio_device`, `pipewire_device`, `initial_volume`, `ws`, `single_track`. These become `--name=value` and require a non-empty value.
+- **Flags**: `pair`, `verbose`. These become bare `--name` arguments. Their environment value must be empty. In Compose, write `SOLOIST_ARG_pair: ""` or `SOLOIST_ARG_verbose: ""`, because a bare key is treated as unset.
+
+The entrypoint validates the options. Unknown names, empty values for value options, and non-empty values for flags will cause a startup error.
+
+**Special cases:**
+- `SOLOIST_ARG_api_key` and `SOLOIST_ARG_api-key` are rejected. Use `SOLOIST_API_KEY` instead; the entrypoint stores it securely and keeps it out of the process arguments.
+- `SOLOIST_ARG_data_dir` is used when saving `SOLOIST_API_KEY` so the key lands in the same directory the daemon uses.
+- The `setup-api-key` and `ctl` commands bypass environment options. Use explicit CLI options with them if needed.
 
 ## Docker Compose
 
@@ -64,13 +88,13 @@ This keeps the key out of the process arguments. The Compose and Kubernetes exam
 
 The Spotify Connect session and the API key are stored in the `soloist-data` volume. Keep the volume to stay paired across restarts; removing it requires pairing again.
 
-The example mounts `/run/user/1000` and sets `XDG_RUNTIME_DIR=/run/user/1000`, assuming the audio user has uid `1000` (the default on Raspberry Pi OS). Adjust both values if your user differs. To route audio to a specific device, add `--audio-device <node>` to the container command.
+The example mounts `/run/user/1000` and sets `XDG_RUNTIME_DIR=/run/user/1000`, assuming the audio user has uid `1000` (the default on Raspberry Pi OS). Adjust both values if your user differs. To route audio to a specific device, set `SOLOIST_ARG_audio_device: <node>` in the environment in `docker-compose.yaml`.
 
-To enable the optional WebSocket API, add `--ws 0.0.0.0:8765` to the command in `docker-compose.yaml`. The API has no authentication, so only expose it on trusted networks.
+To enable the optional WebSocket API, add `SOLOIST_ARG_ws: 0.0.0.0:8765` to the environment in `docker-compose.yaml`. The API has no authentication, so only expose it on trusted networks.
 
 ## Kubernetes
 
-[k8s.yaml](k8s.yaml) contains a `Deployment` for a single-node k3s cluster. It runs with `hostNetwork: true`, mounts the node's `/run/user/1000` directory for PipeWire, and reads the API key from a `Secret`. The entrypoint saves the key in the pod's data directory before starting Soloist, so it is not exposed in the process arguments. The example's data directory is memory-backed and is wiped when the pod is recreated, so the `Secret` is needed on every start. Container runtimes pull the image variant that matches the node architecture.
+[k8s.yaml](k8s.yaml) contains a `Deployment` for a single-node k3s cluster. It runs with `hostNetwork: true`, mounts the node's `/run/user/1000` directory for PipeWire, and reads the API key from a `Secret`. It sets configuration options through `SOLOIST_ARG_*` environment entries. The entrypoint saves the key in the pod's data directory before starting Soloist, so it is not exposed in the process arguments. The example's data directory is memory-backed and is wiped when the pod is recreated, so the `Secret` is needed on every start. Container runtimes pull the image variant that matches the node architecture.
 
 ```bash
 kubectl create secret generic soloist --from-literal=api-key='your-soloist-api-key'

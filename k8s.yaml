@@ -37,14 +37,6 @@ spec:
       containers:
         - name: soloist
           image: ghcr.io/tyz/soloist-docker:latest
-          args:
-            - --device-name=Soloist
-            - --data-dir=/tmp
-            - --cache-dir=/tmp
-            - --cache-size=100
-            - --initial-volume=100
-            - --verbose
-            # Add --ws 0.0.0.0:8765 to enable the optional WebSocket API.
           env:
             # The entrypoint saves this key in the data directory before
             # starting Soloist. The memory-backed data directory below is
@@ -57,6 +49,25 @@ spec:
                   key: api-key
             - name: XDG_RUNTIME_DIR
               value: /run/user/1000
+            # Soloist options, one variable per long option, with underscores
+            # in place of the dashes. Numeric values are quoted so Kubernetes
+            # keeps them strings.
+            - name: SOLOIST_ARG_device_name
+              value: Soloist
+            - name: SOLOIST_ARG_data_dir
+              value: /tmp
+            - name: SOLOIST_ARG_cache_dir
+              value: /tmp
+            - name: SOLOIST_ARG_cache_size
+              value: "100"
+            - name: SOLOIST_ARG_initial_volume
+              value: "100"
+            # A flag takes an empty value.
+            - name: SOLOIST_ARG_verbose
+              value: ""
+            # Add SOLOIST_ARG_ws to enable the optional WebSocket API:
+            # - name: SOLOIST_ARG_ws
+            #   value: 0.0.0.0:8765
           volumeMounts:
             - name: data
               mountPath: /tmp

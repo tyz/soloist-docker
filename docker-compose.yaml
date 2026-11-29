@@ -12,6 +12,10 @@
 # starts, so the key is not passed on the command line. After the first start
 # it can be removed from .env; Soloist then uses the stored key.
 #
+# Soloist options are set through SOLOIST_ARG_<name> variables below, where
+# underscores stand in for the dashes of the long option. An option on the
+# command line still wins, because Soloist uses the last occurrence.
+#
 # Then start it with:
 #
 #   docker compose up -d
@@ -35,11 +39,12 @@ services:
       # Saved to /data by the entrypoint. Optional after the first start.
       SOLOIST_API_KEY: ${SOLOIST_API_KEY:-}
 
-    command:
-      - --device-name=${SOLOIST_DEVICE_NAME:-Soloist}
-      - --data-dir=/data
-      - --cache-dir=/data
-      # Add --ws 0.0.0.0:8765 to enable the optional WebSocket API.
+      # Soloist options, one variable per long option.
+      SOLOIST_ARG_device_name: ${SOLOIST_DEVICE_NAME:-Soloist}
+      SOLOIST_ARG_data_dir: /data
+      SOLOIST_ARG_cache_dir: /data
+      # Add SOLOIST_ARG_ws 0.0.0.0:8765 to enable the optional WebSocket API:
+      # SOLOIST_ARG_ws: 0.0.0.0:8765
 
     volumes:
       # Spotify Connect session and device state.
